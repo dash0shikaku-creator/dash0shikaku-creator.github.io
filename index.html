@@ -82,9 +82,53 @@ h2{font-size:clamp(26px,4vw,32px);line-height:1.4}
 .follow .btn:hover{background:#ffe8d6;color:#9a3412}
 footer{padding:28px 20px;text-align:center;font-size:13px;color:var(--sub)}
 footer a{color:var(--sub)}
+
+/* ===== オープニング:夜のトラックを駆け抜けて Dash0 が現れる ===== */
+#intro{position:fixed;inset:0;z-index:100;background:#03081c;overflow:hidden;cursor:pointer;
+  transition:opacity .6s ease,visibility .6s}
+#intro.out{opacity:0;visibility:hidden}
+#intro canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#intro .stage{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;perspective:700px;pointer-events:none}
+#intro .logo{display:flex;align-items:baseline;font-family:'M PLUS 1p',sans-serif;font-weight:800;line-height:1;
+  font-size:clamp(72px,21vw,190px);letter-spacing:-.02em;transform-style:preserve-3d}
+#intro .dash{color:#fff;display:inline-block;opacity:0;transform:translate3d(-60vw,0,-400px) skewX(-18deg);
+  text-shadow:0 0 18px rgba(80,150,255,.8),0 0 50px rgba(40,110,255,.5)}
+#intro .zero{color:#ff8a2a;display:inline-block;opacity:0;transform:translate3d(0,0,-1600px);
+  text-shadow:0 0 22px rgba(255,140,40,.9),0 0 70px rgba(255,100,20,.6)}
+#intro .copy{position:absolute;left:0;right:0;bottom:16%;text-align:center;color:#ffe9a8;font-weight:700;text-shadow:0 0 3px #000,0 1px 12px rgba(0,0,0,.9);
+  font-size:clamp(15px,3.6vw,22px);letter-spacing:.18em;opacity:0;transform:translateY(12px);padding:0 16px}
+#intro .skip{position:absolute;right:16px;bottom:16px;background:rgba(255,255,255,.1);color:#cfd6e6;border:1px solid rgba(255,255,255,.25);
+  border-radius:999px;padding:8px 16px;font-size:13px;font-family:inherit;cursor:pointer}
+#intro .flash{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 50%,rgba(255,240,205,.85) 0%,rgba(255,214,140,.55) 35%,rgba(255,180,90,.18) 70%,rgba(255,170,80,0) 100%);opacity:0;pointer-events:none}
+/* 段階ごとの動き */
+#intro.s1 .zero{opacity:1;transform:translate3d(0,0,0);transition:transform .7s cubic-bezier(.2,.9,.25,1.15),opacity .2s}
+#intro.s2 .dash{opacity:1;transform:translate3d(0,0,0) skewX(-8deg);transition:transform .45s cubic-bezier(.15,.9,.3,1.1),opacity .1s}
+#intro.s2 .zero{animation:pulse .5s ease-out .35s}
+#intro.s3 .copy{opacity:1;transform:none;transition:all .6s ease}
+#intro.s4 .flash{opacity:1;transition:opacity .45s ease-in}
+@media (max-width:420px){#intro .copy{letter-spacing:.05em;white-space:nowrap;font-size:min(15px,4vw)}}
+@keyframes pulse{0%{transform:scale(1)}40%{transform:scale(1.18)}100%{transform:scale(1)}}
+/* 本文の登場 */
+.hero .txt>*{opacity:1}
+body.revealing .hero .txt>*{animation:rise .7s cubic-bezier(.2,.8,.2,1) both}
+body.revealing .hero .txt>*:nth-child(2){animation-delay:.08s}
+body.revealing .hero .txt>*:nth-child(3){animation-delay:.16s}
+body.revealing .hero .txt>*:nth-child(4){animation-delay:.24s}
+body.revealing .hero .pic img{animation:spinIn .9s cubic-bezier(.2,.8,.2,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+@keyframes spinIn{from{opacity:0;transform:perspective(800px) rotateY(-70deg) scale(.8)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#intro{display:none}body.revealing .hero *{animation:none!important}}
 </style>
 </head>
 <body>
+
+<div id="intro" aria-hidden="true">
+  <canvas id="track"></canvas>
+  <div class="stage"><div class="logo"><span class="dash">Dash</span><span class="zero">0</span></div></div>
+  <p class="copy">ゼロから走りだすあなたを応援したい</p>
+  <div class="flash"></div>
+  <button class="skip" type="button">スキップ</button>
+</div>
 
 <header class="in">
   <a class="brand" href="./"><img src="logo.jpg" alt=""><span class="disp">Dash<span style="color:var(--ac)">0</span></span></a>
@@ -208,5 +252,83 @@ footer a{color:var(--sub)}
   <p>© Dash0 ・ <a href="https://x.com/dash0shikaku" target="_blank" rel="noopener">X</a> ・ <a href="https://note.com/natty_swift5291" target="_blank" rel="noopener">note</a> ・ <a href="https://www.instagram.com/dash0.shikaku/" target="_blank" rel="noopener">Instagram</a> ・ お問い合わせはXのDM・noteのメッセージからどうぞ</p>
 </footer>
 
+<script>
+(function(){
+  var intro=document.getElementById('intro');
+  var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var seen=false;try{seen=sessionStorage.getItem('dash0-intro')==='1'}catch(e){}
+  if(reduce||seen){intro.remove();return}
+  try{sessionStorage.setItem('dash0-intro','1')}catch(e){}
+  document.documentElement.style.overflow='hidden';
+
+  var cv=document.getElementById('track'),ctx=cv.getContext('2d'),W,H,dpr;
+  function size(){dpr=Math.min(window.devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
+  size();addEventListener('resize',size);
+
+  // 3D空間の光の粒(走ると後ろへ流れる)
+  var P=[];for(var i=0;i<170;i++)P.push(spawn(Math.random()*60+2));
+  function spawn(z){var a=Math.random()*Math.PI*2,r=1.6+Math.random()*7;
+    return{x:Math.cos(a)*r,y:Math.sin(a)*r*.6-1,z:z,c:['255,200,60','255,140,30','30,110,255','70,170,255','255,255,255'][Math.random()*5|0],d:Math.random()<.35}}
+
+  var t0=performance.now(),speed=0,dist=0,done=false,last=t0;
+  function frame(now){
+    if(done)return;
+    var t=(now-t0)/1000,dt=Math.min((now-last)/1000,.05);last=now;
+    // 0.0〜0.6秒は助走、そこから一気に加速
+    var target=t<.6?2:(t<1.1?2+(t-.6)*90:47);speed+=(target-speed)*Math.min(1,dt*6);dist+=speed*dt;
+    var hz=H*.46,f=Math.min(W,H)*.9,cx=W/2;
+    var g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#03081c');g.addColorStop(.46,'#0a1c55');g.addColorStop(1,'#140c02');
+    ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+    // 地平線の光
+    var gl=ctx.createRadialGradient(cx,hz,0,cx,hz,W*.6);gl.addColorStop(0,'rgba(255,190,60,.45)');gl.addColorStop(1,'rgba(255,190,60,0)');
+    ctx.fillStyle=gl;ctx.fillRect(0,0,W,H);
+    function px(x,z){return cx+x*f/z}function py(y,z){return hz+y*f/z}
+    // トラックの路面
+    ctx.fillStyle='rgba(58,30,6,.9)';ctx.beginPath();
+    ctx.moveTo(px(-5,.6),py(1.6,.6));ctx.lineTo(px(-5,80),py(1.6,80));ctx.lineTo(px(5,80),py(1.6,80));ctx.lineTo(px(5,.6),py(1.6,.6));ctx.fill();
+    // レーンの白線(奥へ向かう)
+    ctx.strokeStyle='rgba(255,205,90,.8)';ctx.lineWidth=2;
+    for(var L=-5;L<=5;L+=2){ctx.beginPath();ctx.moveTo(px(L,.6),py(1.6,.6));ctx.lineTo(px(L,80),py(1.6,80));ctx.stroke()}
+    // 横の目盛り(走るほど手前へ流れる)
+    for(var k=0;k<24;k++){var z=((k*3.2-dist)%76.8+76.8)%76.8+.8;var a=Math.min(1,(80-z)/30);
+      ctx.strokeStyle='rgba(255,205,90,'+(.3*a)+')';ctx.lineWidth=Math.max(1,6/z);
+      ctx.beginPath();ctx.moveTo(px(-5,z),py(1.6,z));ctx.lineTo(px(5,z),py(1.6,z));ctx.stroke()}
+    // スタートラインの「0」の位置に光るライン
+    var sz=12-dist;if(sz>.8){ctx.strokeStyle='rgba(255,250,220,.95)';ctx.lineWidth=Math.max(2,30/sz);
+      ctx.beginPath();ctx.moveTo(px(-5,sz),py(1.6,sz));ctx.lineTo(px(5,sz),py(1.6,sz));ctx.stroke()}
+    // 光の粒の流れ
+
+    /* ロゴと同じ「中心の金色の光」と「青いしぶき」 */
+    if(!window._S){window._S=[];for(var q=0;q<90;q++){var an=Math.random()*Math.PI*2;window._S.push({a:an,r:.55+Math.random()*.75,s:1+Math.random()*4.5,c:Math.random()<.6?(Math.random()<.5?'30,110,255':'80,175,255'):(Math.random()<.5?'255,190,50':'255,120,20')})}}
+    var bt=t-.75;if(bt>0){var e=1-Math.pow(1-Math.min(1,bt/.6),3),R=Math.max(W,H)*.36*e,by=H/2;
+      var bg=ctx.createRadialGradient(cx,by,0,cx,by,R);
+      bg.addColorStop(0,'rgba(255,210,110,'+(.42*e)+')');bg.addColorStop(.18,'rgba(255,190,70,'+(.36*e)+')');
+      bg.addColorStop(.4,'rgba(255,160,40,'+(.24*e)+')');bg.addColorStop(.7,'rgba(255,120,25,'+(.1*e)+')');bg.addColorStop(1,'rgba(255,120,20,0)');
+      ctx.fillStyle=bg;ctx.beginPath();ctx.arc(cx,by,R,0,Math.PI*2);ctx.fill();
+      for(var q2=0;q2<window._S.length;q2++){var d=window._S[q2],rr=R*d.r*(1+.04*Math.sin(t*3+q2));
+        ctx.fillStyle='rgba('+d.c+','+(.7*e)+')';ctx.beginPath();ctx.arc(cx+Math.cos(d.a)*rr*1.25,by+Math.sin(d.a)*rr*.95,d.s*e,0,Math.PI*2);ctx.fill()}}
+    for(var j=0;j<P.length;j++){var p=P[j];var z0=p.z;p.z-=speed*dt;
+      if(p.z<.4){P[j]=spawn(60+Math.random()*10);continue}
+      var x1=px(p.x,p.z),y1=py(p.y,p.z),x0=px(p.x,z0+speed*.03),y0=py(p.y,z0+speed*.03);
+      var al=Math.min(1,(70-p.z)/40);if(p.d){ctx.fillStyle='rgba('+p.c+','+al+')';ctx.beginPath();ctx.arc(x1,y1,Math.max(1,9/p.z),0,Math.PI*2);ctx.fill();continue}ctx.strokeStyle='rgba('+p.c+','+al+')';ctx.lineWidth=Math.max(1,3.2/p.z*2);
+      ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke()}
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  var timers=[];function at(ms,fn){timers.push(setTimeout(fn,ms))}
+  at(150,function(){intro.classList.add('s1')});
+  at(750,function(){intro.classList.add('s2')});
+  at(1400,function(){intro.classList.add('s3')});
+  at(2700,function(){intro.classList.add('s4')});
+  at(3150,finish);
+  function finish(){if(done)return;done=true;timers.forEach(clearTimeout);
+    document.documentElement.style.overflow='';
+    document.body.classList.add('revealing');intro.classList.add('out');
+    setTimeout(function(){intro.remove()},700)}
+  intro.addEventListener('click',finish);
+  addEventListener('keydown',function(e){if(e.key==='Escape'||e.key===' '||e.key==='Enter')finish()},{once:true});
+})();
+</script>
 </body>
 </html>
